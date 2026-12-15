@@ -39,7 +39,7 @@ const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
 const BUCKETS = [0, 25, 50, 75, 100];
 const EMO = ["😵", "😕", "🙂", "😊", "🤩"];
 
-const voteUrl = new URL("suivi.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
+const voteUrl = new URL("jesuis.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
 document.getElementById("qrurl").textContent = voteUrl.replace(/^https?:\/\//, "");
 if (params.get("qr") === "0") document.getElementById("qr").style.display = "none";

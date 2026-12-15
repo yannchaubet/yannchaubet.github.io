@@ -16,13 +16,13 @@
   }
   .pct { font-size: min(28vw, 40vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
-  .plots { display: flex; gap: 6vw; margin-top: 3vh; align-items: flex-end; }
+  .plots { display: flex; gap: 6vw; margin-top: 3vh; align-items: flex-start; }
   .panel { width: min(26vw, 340px); }
   .dens { width: 100%; height: 20vh; overflow: visible; display: block; }
-  .bars { display: flex; gap: 2vw; align-items: flex-end; height: 20vh; border-bottom: 1px solid rgba(0,0,0,.35); padding: 0 1vw; }
+  .bars { display: flex; gap: 2vw; align-items: flex-end; height: 20vh; box-sizing: border-box; border-bottom: 1.5px solid rgba(0,0,0,.35); padding: 0 1vw; }
   .bar { flex: 1; border-radius: 6px 6px 0 0; transition: height .6s, background 1s; min-height: 2px; }
   .axis { position: relative; height: 5vh; font-size: 2.4vh; opacity: .85; }
-  .baxis { display: flex; gap: 2vw; padding: .6vh 1vw 0; font-size: 2.4vh; }
+  .baxis { display: flex; gap: 2vw; padding: .6vh 1vw 0; font-size: 2.4vh; height: 5vh; box-sizing: border-box; opacity: .85; }
   .baxis span { flex: 1; text-align: center; }
   .qr { position: fixed; right: 2vw; top: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
@@ -37,7 +37,7 @@
     <div class="panel"><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
     <div class="panel"><div class="bars" id="bars"></div><div class="baxis" id="baxis"></div></div>
   </div>
-  <div class="qr" id="qr"><img id="qrimg" alt="QR code"><div id="qrurl"></div></div>
+  <div class="qr" id="qr"><img id="qrimg" alt="QR code"></div>
   <div class="net" id="net"></div>
 <script>
 const params = new URLSearchParams(location.search);
@@ -51,7 +51,6 @@ const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
 
 const voteUrl = new URL("jesuis.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
-document.getElementById("qrurl").textContent = voteUrl.replace(/^https?:\/\//, "");
 if (params.get("qr") === "0") document.getElementById("qr").style.display = "none";
 
 const votes = new Map(); // id -> {v, seen}
@@ -61,7 +60,7 @@ function drawDensity(vals, hue) {
   const k = d => Math.exp(-0.5 * (d / BW) ** 2);
   const ys = xs.map(x => vals.reduce((s, v) => s + k(x - v) + k(x + v) + k(x - (200 - v)), 0));
   const max = Math.max(...ys, 1e-9);
-  const pts = xs.map((x, i) => `${(x * W / 100).toFixed(1)},${(H - 4 - (vals.length ? ys[i] / max * (H - 14) : 0)).toFixed(1)}`);
+  const pts = xs.map((x, i) => `${(x * W / 100).toFixed(1)},${(H - 1 - (vals.length ? ys[i] / max * (H - 14) : 0)).toFixed(1)}`);
   // dégradé horizontal : la couleur de chaque abscisse (0 % rouge → 100 % vert)
   const grad = `<defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="0">` +
     [0, 20, 40, 60, 80, 100].map(x => `<stop offset="${x}%" stop-color="hsl(${x * 1.2}, 60%, ${hue == null ? 88 : 74}%)"/>`).join("") +
@@ -70,10 +69,10 @@ function drawDensity(vals, hue) {
   const line = hue == null ? "rgba(0,0,0,.25)" : `hsl(${hue}, 45%, 38%)`;
   const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   dens.innerHTML = grad +
-    `<polygon points="0,${H - 4} ${pts.join(" ")} ${W},${H - 4}" fill="${fill}" stroke="none"/>` +
+    `<polygon points="0,${H - 1} ${pts.join(" ")} ${W},${H - 1}" fill="${fill}" stroke="none"/>` +
     `<polyline points="${pts.join(" ")}" fill="none" stroke="${line}" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
-    `<line x1="0" y1="${H - 4}" x2="${W}" y2="${H - 4}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
-    (mean == null ? "" : `<line x1="${mean * 4}" y1="${H - 4}" x2="${mean * 4}" y2="4" stroke="${line}" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`);
+    `<line x1="0" y1="${H - 1}" x2="${W}" y2="${H - 1}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
+    (mean == null ? "" : `<line x1="${mean * 4}" y1="${H - 1}" x2="${mean * 4}" y2="4" stroke="${line}" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`);
 }
 // étiquettes sous la courbe (HTML pour ne pas être déformées par le SVG étiré)
 const axis = document.getElementById("axis");

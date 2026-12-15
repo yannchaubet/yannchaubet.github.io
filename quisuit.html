@@ -17,8 +17,12 @@
   .pct { font-size: min(28vw, 40vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
   .plots { display: flex; gap: 6vw; margin-top: 3vh; align-items: flex-start; }
-  .panel { width: min(30vw, 400px); position: relative; }
-  .ptitle { text-align: center; font-size: 2.1vh; font-weight: 600; opacity: .75; margin-bottom: 1vh; }
+  .panel { width: min(46vw, 620px); position: relative; }
+  .panel[hidden] { display: none; }
+  .tabs { display: inline-flex; margin-top: 1.5vh; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.55); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .tabs button { font: inherit; font-size: max(13px, 1.9vh); font-weight: 600; border: 0; cursor: pointer;
+    padding: .45em 1.1em; border-radius: 999px; background: transparent; color: #2b2b2b; opacity: .6; transition: background .2s, opacity .2s; }
+  .tabs button.on { background: #fff; opacity: 1; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
   .dens { width: 100%; height: 20vh; overflow: visible; display: block; }
   .axis { position: relative; height: 5vh; font-size: 2.4vh; opacity: .85; }
   .qr { position: fixed; right: 2vw; top: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
@@ -37,9 +41,10 @@
   <div class="pct" id="pct">–</div>
   <div class="sub" id="sub">Connexion…</div>
   <div class="plots">
-    <div class="panel"><div class="ptitle">Répartition des votes en direct</div><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
-    <div class="panel"><div class="ptitle">Évolution sur la dernière heure</div><svg class="dens" id="hist" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="haxis"></div></div>
+    <div class="panel" id="p-rep"><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
+    <div class="panel" id="p-evo" hidden><svg class="dens" id="hist" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="haxis"></div></div>
   </div>
+  <div class="tabs" id="tabs"><button data-p="p-rep">Répartition en direct</button><button data-p="p-evo">Évolution</button></div>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"></div>
   <div class="net" id="net"></div>
   <a class="vote" id="votebtn" href="jesuis.html"><span>🐣</span>Voter</a>
@@ -192,6 +197,14 @@ client.on("message", (topic, payload) => {
   render();
 });
 setInterval(render, 2000);
+// bascule entre les deux graphes (choix mémorisé)
+function showPanel(id) {
+  ["p-rep", "p-evo"].forEach(p => document.getElementById(p).hidden = p !== id);
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.p === id));
+  localStorage.setItem("suivi-vue", id);
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showPanel(b.dataset.p));
+showPanel(localStorage.getItem("suivi-vue") === "p-evo" ? "p-evo" : "p-rep");
 setTimeout(() => { sample(); setInterval(sample, STEP); }, 3000);
 render();
 </script>

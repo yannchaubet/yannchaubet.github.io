@@ -24,7 +24,7 @@
   .axis { position: relative; height: 5vh; font-size: 2.4vh; opacity: .85; }
   .baxis { display: flex; gap: 2vw; padding: .6vh 1vw 0; font-size: 2.4vh; }
   .baxis span { flex: 1; text-align: center; }
-  .qr { position: fixed; right: 2vw; bottom: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
+  .qr { position: fixed; right: 2vw; top: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
   .net { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; opacity: .8; }
 </style>
@@ -92,8 +92,14 @@ function drawBars(vals, hue) {
   const counts = [0, 0, 0];
   vals.forEach(v => { counts[v <= 33 ? 0 : v <= 66 ? 1 : 2]++; });
   const max = Math.max(1, ...counts);
-  const col = hue == null ? "rgba(0,0,0,.12)" : `hsl(${hue}, 55%, 72%)`;
-  [...bars.children].forEach((b, i) => { b.style.height = (counts[i] / max * 100) + "%"; b.style.background = col; b.title = counts[i]; });
+  // chaque barre porte le dégradé de sa tranche, comme sous la courbe
+  const tiers = [[0, 33], [34, 66], [67, 100]];
+  [...bars.children].forEach((b, i) => {
+    const [lo, hi] = tiers[i];
+    b.style.height = (counts[i] / max * 100) + "%";
+    b.style.background = `linear-gradient(to right, hsl(${lo * 1.2}, 60%, 74%), hsl(${hi * 1.2}, 60%, 74%))`;
+    b.title = counts[i];
+  });
 }
 
 function render() {

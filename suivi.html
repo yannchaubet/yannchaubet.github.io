@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Je suis l'exposé ?</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root { --c: hsl(60, 70%, 45%); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--c); color: #fff; transition: background .3s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+    -webkit-user-select: none; user-select: none;
+  }
+  h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 6px; text-align: center; }
+  .val { font-size: 4.5rem; font-weight: 700; line-height: 1; margin: 12px 0 2px; font-variant-numeric: tabular-nums; }
+  .label { font-size: 1.2rem; opacity: .95; min-height: 1.5em; margin-bottom: 22px; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; max-width: 460px; height: 14px;
+    border-radius: 7px; background: rgba(255,255,255,.45); outline: none; margin: 0 0 28px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 42px; height: 42px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 42px; height: 42px; border-radius: 50%; border: 0;
+    background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer;
+  }
+  .btns { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; max-width: 460px; }
+  .btns button {
+    font: inherit; font-size: 1.1rem; padding: 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.7);
+    background: rgba(255,255,255,.15); color: #fff; cursor: pointer; text-align: left;
+  }
+  .btns button.on { background: #fff; color: #222; }
+  .status { margin-top: 22px; font-size: .85rem; opacity: .85; text-align: center; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ccc; margin-right: 6px; }
+  .dot.ok { background: #7CFC00; box-shadow: 0 0 6px #7CFC00; }
+</style>
+</head>
+<body>
+  <h1>Est-ce que vous suivez l'exposé ?</h1>
+  <div class="val" id="val">50 %</div>
+  <div class="label" id="label">À peu près</div>
+  <input type="range" id="slider" min="0" max="100" step="5" value="50" aria-label="Niveau de compréhension">
+  <div class="btns" id="btns"></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="st">Connexion…</span><br>
+    Anonyme. Laissez la page ouverte pendant l'exposé.</div>
+
+<script>
+const LEVELS = [
+  [0,   "😵 Complètement perdu·e"],
+  [25,  "😕 Je décroche"],
+  [50,  "🙂 À peu près"],
+  [75,  "😊 Je suis bien"],
+  [100, "🤩 Limpide"],
+];
+const params = new URLSearchParams(location.search);
+const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
+const BROKER = "wss://broker.hivemq.com:8884/mqtt";
+const BASE = "yc-suivi/v1/" + ROOM;
+
+let id = localStorage.getItem("suivi-id");
+if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem("suivi-id", id); }
+let value = Number(localStorage.getItem("suivi-val-" + ROOM) ?? 50);
+if (!Number.isFinite(value)) value = 50;
+
+const $ = s => document.getElementById(s);
+const slider = $("slider");
+const btns = $("btns");
+LEVELS.forEach(([v, txt]) => {
+  const b = document.createElement("button");
+  b.textContent = txt; b.dataset.v = v;
+  b.onclick = () => setValue(v, true);
+  btns.appendChild(b);
+});
+
+function colour(v) { return `hsl(${v * 1.2}, 70%, 42%)`; }
+function labelFor(v) {
+  let best = LEVELS[0];
+  for (const l of LEVELS) if (Math.abs(l[0] - v) < Math.abs(best[0] - v)) best = l;
+  return best[1];
+}
+function render() {
+  slider.value = value;
+  $("val").textContent = value + " %";
+  $("label").textContent = labelFor(value);
+  document.documentElement.style.setProperty("--c", colour(value));
+  [...btns.children].forEach(b => b.classList.toggle("on", Number(b.dataset.v) === value));
+}
+function setValue(v, sendNow) {
+  value = Math.round(v);
+  localStorage.setItem("suivi-val-" + ROOM, value);
+  render();
+  if (sendNow) send(); else scheduleSend();
+}
+slider.addEventListener("input", () => setValue(Number(slider.value), false));
+slider.addEventListener("change", () => setValue(Number(slider.value), true));
+
+const client = mqtt.connect(BROKER, {
+  clientId: "suivi_" + id + "_" + Math.random().toString(36).slice(2, 6),
+  clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000,
+  will: { topic: BASE + "/v/" + id, payload: JSON.stringify({ leave: true }), qos: 0, retain: false },
+});
+function send() {
+  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ v: value, t: Date.now() }));
+}
+let pending = null;
+function scheduleSend() { if (!pending) pending = setTimeout(() => { pending = null; send(); }, 250); }
+
+client.on("connect", () => {
+  $("dot").classList.add("ok"); $("st").textContent = "Connecté·e";
+  client.subscribe(BASE + "/ping");
+  send();
+});
+client.on("message", (topic) => { if (topic.endsWith("/ping")) setTimeout(send, Math.random() * 1500); });
+client.on("offline", () => { $("dot").classList.remove("ok"); $("st").textContent = "Hors ligne, reconnexion…"; });
+client.on("reconnect", () => { $("st").textContent = "Reconnexion…"; });
+
+setInterval(send, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) send(); });
+window.addEventListener("pagehide", () => {
+  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ leave: true }));
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compréhension en direct</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root { --c: #8a8a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--c); color: #fff; transition: background 1s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .pct { font-size: min(32vw, 48vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
+  .bars { display: flex; gap: 1.2vw; align-items: flex-end; height: 14vh; margin-top: 4vh; }
+  .bar { width: 6vw; max-width: 70px; background: rgba(255,255,255,.85); border-radius: 6px 6px 0 0; transition: height .6s; min-height: 2px; position: relative; }
+  .bar span { position: absolute; bottom: -3.2vh; left: 0; right: 0; text-align: center; font-size: 2.6vh; }
+  .qr { position: fixed; right: 2vw; bottom: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
+  .qr img { width: 17vh; height: 17vh; display: block; }
+  .net { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; opacity: .8; }
+</style>
+</head>
+<body>
+  <div class="pct" id="pct">–</div>
+  <div class="sub" id="sub">Connexion…</div>
+  <div class="bars" id="bars"></div>
+  <div class="qr" id="qr"><img id="qrimg" alt="QR code"><div id="qrurl"></div></div>
+  <div class="net" id="net"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
+const BROKER = "wss://broker.hivemq.com:8884/mqtt";
+const BASE = "yc-suivi/v1/" + ROOM;
+const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
+const BUCKETS = [0, 25, 50, 75, 100];
+const EMO = ["😵", "😕", "🙂", "😊", "🤩"];
+
+const voteUrl = new URL("suivi.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
+document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
+document.getElementById("qrurl").textContent = voteUrl.replace(/^https?:\/\//, "");
+if (params.get("qr") === "0") document.getElementById("qr").style.display = "none";
+
+const votes = new Map(); // id -> {v, seen}
+const bars = document.getElementById("bars");
+BUCKETS.forEach((_, i) => { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = `<span>${EMO[i]}</span>`; bars.appendChild(d); });
+
+function render() {
+  const now = Date.now();
+  for (const [k, o] of votes) if (now - o.seen > TTL) votes.delete(k);
+  const vals = [...votes.values()].map(o => o.v);
+  const n = vals.length;
+  const root = document.documentElement.style;
+  if (n === 0) {
+    root.setProperty("--c", "#8a8a8a");
+    document.getElementById("pct").textContent = "–";
+    document.getElementById("sub").textContent = "Personne n'est connecté";
+  } else {
+    const avg = vals.reduce((a, b) => a + b, 0) / n;
+    root.setProperty("--c", `hsl(${avg * 1.2}, 70%, 40%)`);
+    document.getElementById("pct").textContent = Math.round(avg) + " %";
+    document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
+  }
+  const counts = BUCKETS.map(() => 0);
+  vals.forEach(v => { counts[Math.min(4, Math.max(0, Math.round(v / 25)))]++; });
+  const max = Math.max(1, ...counts);
+  [...bars.children].forEach((b, i) => b.style.height = (counts[i] / max * 100) + "%");
+}
+
+const client = mqtt.connect(BROKER, {
+  clientId: "suivilive_" + Math.random().toString(36).slice(2, 10),
+  clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000,
+});
+const net = document.getElementById("net");
+client.on("connect", () => {
+  net.textContent = "● en direct";
+  client.subscribe(BASE + "/v/+", () => client.publish(BASE + "/ping", "1"));
+});
+client.on("offline", () => { net.textContent = "○ hors ligne, reconnexion…"; });
+client.on("message", (topic, payload) => {
+  const id = topic.split("/").pop();
+  let m; try { m = JSON.parse(payload.toString()); } catch { return; }
+  if (m.leave) votes.delete(id);
+  else if (typeof m.v === "number" && m.v >= 0 && m.v <= 100) votes.set(id, { v: m.v, seen: Date.now() });
+  render();
+});
+setInterval(render, 2000);
+render();
+</script>
+</body>
+</html>

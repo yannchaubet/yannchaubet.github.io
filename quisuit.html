@@ -6,18 +6,18 @@
 <title>Compréhension en direct</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
-  :root { --c: #8a8a8a; }
+  :root { --c: #d9d9d9; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--c); color: #fff; transition: background 1s;
+    background: var(--c); color: #2b2b2b; transition: background 1s;
     display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
   }
   .pct { font-size: min(32vw, 48vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
   .bars { display: flex; gap: 1.2vw; align-items: flex-end; height: 14vh; margin-top: 4vh; }
-  .bar { width: 6vw; max-width: 70px; background: rgba(255,255,255,.85); border-radius: 6px 6px 0 0; transition: height .6s; min-height: 2px; position: relative; }
+  .bar { width: 6vw; max-width: 70px; background: rgba(0,0,0,.22); border-radius: 6px 6px 0 0; transition: height .6s; min-height: 2px; position: relative; }
   .bar span { position: absolute; bottom: -3.2vh; left: 0; right: 0; text-align: center; font-size: 2.6vh; }
   .qr { position: fixed; right: 2vw; bottom: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
@@ -25,6 +25,7 @@
 </style>
 </head>
 <body>
+  <a href="index.html" style="position:fixed;top:10px;left:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Home</a>
   <div class="pct" id="pct">–</div>
   <div class="sub" id="sub">Connexion…</div>
   <div class="bars" id="bars"></div>
@@ -55,12 +56,12 @@ function render() {
   const n = vals.length;
   const root = document.documentElement.style;
   if (n === 0) {
-    root.setProperty("--c", "#8a8a8a");
+    root.setProperty("--c", "#d9d9d9");
     document.getElementById("pct").textContent = "–";
     document.getElementById("sub").textContent = "Personne n'est connecté";
   } else {
     const avg = vals.reduce((a, b) => a + b, 0) / n;
-    root.setProperty("--c", `hsl(${avg * 1.2}, 70%, 40%)`);
+    root.setProperty("--c", `hsl(${avg * 1.2}, 65%, 80%)`);
     document.getElementById("pct").textContent = Math.round(avg) + " %";
     document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
   }

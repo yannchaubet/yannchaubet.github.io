@@ -42,11 +42,16 @@
   .status { margin-top: 22px; font-size: .85rem; opacity: .85; text-align: center; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ccc; margin-right: 6px; }
   .dot.ok { background: #2e6b3a; }
+  .res { display: inline-flex; align-items: center; gap: .5em; margin-top: 18px;
+    padding: .55em 1.2em; border-radius: 999px; background: #fff; color: #2b2b2b; text-decoration: none;
+    font-size: 1rem; font-weight: 600; box-shadow: 0 3px 12px rgba(0,0,0,.12);
+    transition: transform .15s, box-shadow .15s; }
+  .res:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .res span { font-size: 1.3em; }
 </style>
 </head>
 <body>
   <a href="index.html" style="position:fixed;top:10px;left:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Home</a>
-  <a href="quisuit.html" style="position:fixed;top:10px;right:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Résultats</a>
   <h1>Est-ce que vous suivez ?</h1>
   <div class="val" id="val">50 %</div>
   <div class="label" id="label">🐣 Ça commence à être dur</div>
@@ -54,6 +59,7 @@
   <div class="btns" id="btns"></div>
   <div class="status"><span class="dot" id="dot"></span><span id="st">Connexion…</span><br>
     Anonyme. Laissez la page ouverte pendant l'exposé.</div>
+  <a class="res" id="resbtn" href="quisuit.html"><span>📈</span>Résultats</a>
 
 <script>
 // 3 niveaux : 0–33, 34–66, 67–100 ; un clic sur un bouton met le milieu de la tranche
@@ -64,6 +70,7 @@ const LEVELS = [
 ];
 const tier = v => v <= 33 ? 0 : v <= 66 ? 1 : 2;
 const params = new URLSearchParams(location.search);
+if (params.get("salle")) document.getElementById("resbtn").href = "quisuit.html?salle=" + encodeURIComponent(params.get("salle"));
 const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;

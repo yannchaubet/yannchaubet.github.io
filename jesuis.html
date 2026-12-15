@@ -106,10 +106,9 @@ slider.addEventListener("change", () => setValue(Number(slider.value), true));
 const client = mqtt.connect(BROKER, {
   clientId: "suivi_" + id + "_" + Math.random().toString(36).slice(2, 6),
   clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000,
-  will: { topic: BASE + "/v/" + id, payload: JSON.stringify({ leave: true }), qos: 0, retain: false },
 });
 function send() {
-  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ v: value, t: Date.now() }));
+  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ v: value, t: Date.now() }), { retain: true }); // retenu par le serveur : le vote reste visible téléphone verrouillé
 }
 let pending = null;
 function scheduleSend() { if (!pending) pending = setTimeout(() => { pending = null; send(); }, 250); }
@@ -125,9 +124,7 @@ client.on("reconnect", () => { $("st").textContent = "Reconnexion…"; });
 
 setInterval(send, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) send(); });
-window.addEventListener("pagehide", () => {
-  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ leave: true }));
-});
+// pas de message de départ : le vote reste compté 30 min après le dernier signe de vie (voir quisuit.html)
 render();
 </script>
 </body>

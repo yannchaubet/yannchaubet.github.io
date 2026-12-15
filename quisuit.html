@@ -39,7 +39,7 @@ const params = new URLSearchParams(location.search);
 const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;
-const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
+const TTL = 30 * 60 * 1000; // un vote reste compté 30 min après le dernier signe de vie de son téléphone
 // Densité lissée des votes : chaque masse de Dirac devient une gaussienne tronquée à [0, 100] et renormalisée (masse 1)
 const BW = 7;           // largeur de lissage, en points de %
 const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
@@ -92,12 +92,12 @@ function render() {
   if (n === 0) {
     root.setProperty("--c", "#e6e6e6");
     document.getElementById("pct").textContent = "–";
-    document.getElementById("sub").textContent = "Personne n'est connecté";
+    document.getElementById("sub").textContent = "Aucun vote pour l'instant";
   } else {
     const avg = vals.reduce((a, b) => a + b, 0) / n;
     root.setProperty("--c", `hsl(${avg * 1.2}, 55%, 88%)`);
     document.getElementById("pct").textContent = Math.round(avg) + " %";
-    document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
+    document.getElementById("sub").textContent = n + (n > 1 ? " votes" : " vote");
   }
   const hue = n ? vals.reduce((a, b) => a + b, 0) / n * 1.2 : null;
   drawDensity(vals, hue);
@@ -117,7 +117,10 @@ client.on("message", (topic, payload) => {
   const id = topic.split("/").pop();
   let m; try { m = JSON.parse(payload.toString()); } catch { return; }
   if (m.leave) votes.delete(id);
-  else if (typeof m.v === "number" && m.v >= 0 && m.v <= 100) votes.set(id, { v: m.v, seen: Date.now() });
+  else if (typeof m.v === "number" && m.v >= 0 && m.v <= 100) {
+    const t = typeof m.t === "number" ? Math.min(m.t, Date.now()) : Date.now(); // heure d'envoi (votes retenus par le serveur)
+    if (Date.now() - t <= TTL) votes.set(id, { v: m.v, seen: t });
+  }
   render();
 });
 setInterval(render, 2000);

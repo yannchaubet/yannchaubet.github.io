@@ -6,7 +6,7 @@
 <title>Je suis l'exposé ?</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
-  :root { --c: hsl(60, 65%, 80%); }
+  :root { --c: hsl(60, 55%, 88%); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
@@ -80,7 +80,7 @@ LEVELS.forEach(([v, txt]) => {
   btns.appendChild(b);
 });
 
-function colour(v) { return `hsl(${v * 1.2}, 65%, 80%)`; }
+function colour(v) { return `hsl(${v * 1.2}, 55%, 88%)`; }
 function labelFor(v) {
   let best = LEVELS[0];
   for (const l of LEVELS) if (Math.abs(l[0] - v) < Math.abs(best[0] - v)) best = l;

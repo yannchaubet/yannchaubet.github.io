@@ -6,7 +6,7 @@
 <title>Compréhension en direct</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
-  :root { --c: #d9d9d9; }
+  :root { --c: #e6e6e6; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
@@ -56,12 +56,12 @@ function render() {
   const n = vals.length;
   const root = document.documentElement.style;
   if (n === 0) {
-    root.setProperty("--c", "#d9d9d9");
+    root.setProperty("--c", "#e6e6e6");
     document.getElementById("pct").textContent = "–";
     document.getElementById("sub").textContent = "Personne n'est connecté";
   } else {
     const avg = vals.reduce((a, b) => a + b, 0) / n;
-    root.setProperty("--c", `hsl(${avg * 1.2}, 65%, 80%)`);
+    root.setProperty("--c", `hsl(${avg * 1.2}, 55%, 88%)`);
     document.getElementById("pct").textContent = Math.round(avg) + " %";
     document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
   }

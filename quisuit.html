@@ -17,7 +17,8 @@
   .pct { font-size: min(28vw, 40vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
   .plots { display: flex; gap: 6vw; margin-top: 3vh; align-items: flex-start; }
-  .panel { width: min(32vw, 420px); }
+  .panel { width: min(30vw, 400px); position: relative; }
+  .ptitle { text-align: center; font-size: 2.1vh; font-weight: 600; opacity: .75; margin-bottom: 1vh; }
   .dens { width: 100%; height: 20vh; overflow: visible; display: block; }
   .axis { position: relative; height: 5vh; font-size: 2.4vh; opacity: .85; }
   .qr { position: fixed; right: 2vw; top: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
@@ -36,7 +37,8 @@
   <div class="pct" id="pct">–</div>
   <div class="sub" id="sub">Connexion…</div>
   <div class="plots">
-    <div class="panel"><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
+    <div class="panel"><div class="ptitle">Répartition des votes en direct</div><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
+    <div class="panel"><div class="ptitle">Évolution sur la dernière heure</div><svg class="dens" id="hist" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="haxis"></div></div>
   </div>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"></div>
   <div class="net" id="net"></div>
@@ -109,7 +111,63 @@ function render() {
   }
   const hue = n ? vals.reduce((a, b) => a + b, 0) / n * 1.2 : null;
   drawDensity(vals, hue);
+  drawHistory();
 }
+
+// ---- Évolution de la moyenne sur la dernière heure ----
+// Un point toutes les 30 s ; gardé dans le navigateur et partagé (message retenu) entre les pages résultats ouvertes.
+const HIST_KEY = "suivi-hist-" + ROOM, HOUR = 3600 * 1000, STEP = 30000;
+let histo = [];
+try { histo = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch {}
+function mergeHistory(pts) {
+  const byT = new Map(histo.map(p => [p.t, p]));
+  pts.forEach(p => { if (p && typeof p.t === "number") byT.set(p.t, p); });
+  histo = [...byT.values()].filter(p => Date.now() - p.t <= HOUR).sort((a, b) => a.t - b.t);
+  localStorage.setItem(HIST_KEY, JSON.stringify(histo));
+}
+function sample() {
+  const vals = [...votes.values()].map(o => o.v);
+  const t = Math.floor(Date.now() / STEP) * STEP;
+  mergeHistory([{ t, a: vals.length ? Math.round(vals.reduce((x, y) => x + y, 0) / vals.length * 10) / 10 : null }]);
+  if (client.connected) client.publish(BASE + "/hist", JSON.stringify(histo), { retain: true });
+  drawHistory();
+}
+const histSvg = document.getElementById("hist");
+function drawHistory() {
+  const now = Date.now();
+  const X = t => (1 - (now - t) / HOUR) * W, Y = a => H - 1 - a / 100 * (H - 6);
+  // segments continus (coupés quand personne n'a voté ou quand il manque des points)
+  const segs = []; let cur = [];
+  histo.forEach((p, i) => {
+    const gap = i > 0 && p.t - histo[i - 1].t > 2.5 * STEP;
+    if (p.a == null || gap) { if (cur.length) segs.push(cur); cur = []; }
+    if (p.a != null) cur.push(p);
+  });
+  if (cur.length) segs.push(cur);
+  const grad = `<defs><linearGradient id="gh" x1="0" x2="0" y1="1" y2="0">` +
+    [0, 25, 50, 75, 100].map(x => `<stop offset="${x}%" stop-color="hsl(${x * 1.2}, 60%, 74%)"/>`).join("") +
+    `</linearGradient><linearGradient id="ghl" x1="0" x2="0" y1="1" y2="0">` +
+    [0, 50, 100].map(x => `<stop offset="${x}%" stop-color="hsl(${x * 1.2}, 45%, 38%)"/>`).join("") +
+    `</linearGradient></defs>`;
+  let body = "";
+  segs.forEach(seg => {
+    const pts = (seg.length === 1 ? [seg[0], { t: seg[0].t + STEP, a: seg[0].a }] : seg).map(p => `${X(p.t).toFixed(1)},${Y(p.a).toFixed(1)}`);
+    const x0 = X(seg[0].t).toFixed(1), x1 = pts[pts.length - 1].split(",")[0];
+    body += `<polygon points="${x0},${H - 1} ${pts.join(" ")} ${x1},${H - 1}" fill="url(#gh)" opacity=".85"/>` +
+            `<polyline points="${pts.join(" ")}" fill="none" stroke="url(#ghl)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  });
+  histSvg.innerHTML = grad +
+    `<rect x="0" y="0" width="${W}" height="${H - 1}" fill="none"/>` +
+    `<line x1="0" y1="${Y(50)}" x2="${W}" y2="${Y(50)}" stroke="rgba(0,0,0,.18)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` +
+    body +
+    `<line x1="0" y1="${H - 1}" x2="${W}" y2="${H - 1}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+}
+const haxis = document.getElementById("haxis");
+[[0, "−60 min"], [50, "−30 min"], [100, "maintenant"]].forEach(([x, t]) => {
+  const s = document.createElement("span"); s.textContent = t;
+  s.style.cssText = `position:absolute;left:${x}%;top:.6vh;transform:translateX(${x === 0 ? "0" : x === 100 ? "-100%" : "-50%"});white-space:nowrap;font-size:1.9vh`;
+  haxis.appendChild(s);
+});
 
 const client = mqtt.connect(BROKER, {
   clientId: "suivilive_" + Math.random().toString(36).slice(2, 10),
@@ -119,9 +177,11 @@ const net = document.getElementById("net");
 client.on("connect", () => {
   net.textContent = "● en direct"; net.style.color = "#2e6b3a"; net.style.opacity = 1;
   client.subscribe(BASE + "/v/+", () => client.publish(BASE + "/ping", "1"));
+  client.subscribe(BASE + "/hist");
 });
 client.on("offline", () => { net.textContent = "○ hors ligne, reconnexion…"; net.style.color = ""; net.style.opacity = ""; });
 client.on("message", (topic, payload) => {
+  if (topic.endsWith("/hist")) { try { mergeHistory(JSON.parse(payload.toString())); drawHistory(); } catch {} return; }
   const id = topic.split("/").pop();
   let m; try { m = JSON.parse(payload.toString()); } catch { return; }
   if (m.leave) votes.delete(id);
@@ -132,6 +192,7 @@ client.on("message", (topic, payload) => {
   render();
 });
 setInterval(render, 2000);
+setTimeout(() => { sample(); setInterval(sample, STEP); }, 3000);
 render();
 </script>
 </body>

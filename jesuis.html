@@ -46,20 +46,20 @@
   <a href="index.html" style="position:fixed;top:10px;left:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Home</a>
   <h1>Est-ce que vous suivez l'exposé ?</h1>
   <div class="val" id="val">50 %</div>
-  <div class="label" id="label">À peu près</div>
+  <div class="label" id="label">😕 Ça commence à être dur</div>
   <input type="range" id="slider" min="0" max="100" step="1" value="50" aria-label="Niveau de compréhension">
   <div class="btns" id="btns"></div>
   <div class="status"><span class="dot" id="dot"></span><span id="st">Connexion…</span><br>
     Anonyme. Laissez la page ouverte pendant l'exposé.</div>
 
 <script>
+// 3 niveaux : 0–33, 34–66, 67–100 ; un clic sur un bouton met le milieu de la tranche
 const LEVELS = [
-  [0,   "😵 Complètement perdu·e"],
-  [25,  "😕 Je décroche"],
-  [50,  "🙂 À peu près"],
-  [75,  "😊 Je suis bien"],
-  [100, "🤩 Limpide"],
+  [17, "😵 Je comprends rien"],
+  [50, "😕 Ça commence à être dur"],
+  [83, "🙂 C'est clair"],
 ];
+const tier = v => v <= 33 ? 0 : v <= 66 ? 1 : 2;
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
@@ -82,16 +82,14 @@ LEVELS.forEach(([v, txt]) => {
 
 function colour(v) { return `hsl(${v * 1.2}, 55%, 88%)`; }
 function labelFor(v) {
-  let best = LEVELS[0];
-  for (const l of LEVELS) if (Math.abs(l[0] - v) < Math.abs(best[0] - v)) best = l;
-  return best[1];
+  return LEVELS[tier(v)][1];
 }
 function render() {
   slider.value = value;
   $("val").textContent = value + " %";
   $("label").textContent = labelFor(value);
   document.documentElement.style.setProperty("--c", colour(value));
-  [...btns.children].forEach(b => b.classList.toggle("on", Number(b.dataset.v) === value));
+  [...btns.children].forEach((b, i) => b.classList.toggle("on", i === tier(value)));
 }
 function setValue(v, sendNow) {
   value = Math.round(v);

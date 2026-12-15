@@ -37,8 +37,8 @@ const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;
 const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
-const BUCKETS = [0, 25, 50, 75, 100];
-const EMO = ["😵", "😕", "🙂", "😊", "🤩"];
+const BUCKETS = [0, 1, 2]; // tiers 0–33, 34–66, 67–100
+const EMO = ["😵", "😕", "🙂"];
 
 const voteUrl = new URL("jesuis.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
@@ -66,7 +66,7 @@ function render() {
     document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
   }
   const counts = BUCKETS.map(() => 0);
-  vals.forEach(v => { counts[Math.min(4, Math.max(0, Math.round(v / 25)))]++; });
+  vals.forEach(v => { counts[v <= 33 ? 0 : v <= 66 ? 1 : 2]++; });
   const max = Math.max(1, ...counts);
   [...bars.children].forEach((b, i) => b.style.height = (counts[i] / max * 100) + "%");
 }

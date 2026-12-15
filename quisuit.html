@@ -16,9 +16,7 @@
   }
   .pct { font-size: min(32vw, 48vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
-  .bars { display: flex; gap: 1.2vw; align-items: flex-end; height: 14vh; margin-top: 4vh; }
-  .bar { width: 6vw; max-width: 70px; background: rgba(0,0,0,.22); border-radius: 6px 6px 0 0; transition: height .6s; min-height: 2px; position: relative; }
-  .bar span { position: absolute; bottom: -3.2vh; left: 0; right: 0; text-align: center; font-size: 2.6vh; }
+  .dens { width: min(70vw, 900px); height: 22vh; margin-top: 3vh; overflow: visible; }
   .qr { position: fixed; right: 2vw; bottom: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
   .net { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; opacity: .8; }
@@ -28,7 +26,7 @@
   <a href="index.html" style="position:fixed;top:10px;left:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Home</a>
   <div class="pct" id="pct">–</div>
   <div class="sub" id="sub">Connexion…</div>
-  <div class="bars" id="bars"></div>
+  <svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"><div id="qrurl"></div></div>
   <div class="net" id="net"></div>
 <script>
@@ -37,8 +35,9 @@ const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;
 const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
-const BUCKETS = [0, 1, 2]; // tiers 0–33, 34–66, 67–100
-const EMO = ["😵", "😕", "🙂"];
+// Densité lissée des votes : somme de gaussiennes (masses de Dirac lissées), réfléchies aux bords 0 et 100
+const BW = 7;           // largeur de lissage, en points de %
+const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
 
 const voteUrl = new URL("jesuis.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
@@ -46,8 +45,31 @@ document.getElementById("qrurl").textContent = voteUrl.replace(/^https?:\/\//, "
 if (params.get("qr") === "0") document.getElementById("qr").style.display = "none";
 
 const votes = new Map(); // id -> {v, seen}
-const bars = document.getElementById("bars");
-BUCKETS.forEach((_, i) => { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = `<span>${EMO[i]}</span>`; bars.appendChild(d); });
+const dens = document.getElementById("dens");
+function drawDensity(vals, hue) {
+  const xs = [...Array(201).keys()].map(i => i / 2);
+  const k = d => Math.exp(-0.5 * (d / BW) ** 2);
+  const ys = xs.map(x => vals.reduce((s, v) => s + k(x - v) + k(x + v) + k(x - (200 - v)), 0));
+  const max = Math.max(...ys, 1e-9);
+  const pts = xs.map((x, i) => `${(x * W / 100).toFixed(1)},${(H - 4 - (vals.length ? ys[i] / max * (H - 14) : 0)).toFixed(1)}`);
+  const fill = hue == null ? "rgba(0,0,0,.08)" : `hsl(${hue}, 55%, 72%)`;
+  const line = hue == null ? "rgba(0,0,0,.25)" : `hsl(${hue}, 45%, 38%)`;
+  const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  dens.innerHTML =
+    `<polygon points="0,${H - 4} ${pts.join(" ")} ${W},${H - 4}" fill="${fill}" stroke="none"/>` +
+    `<polyline points="${pts.join(" ")}" fill="none" stroke="${line}" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
+    `<line x1="0" y1="${H - 4}" x2="${W}" y2="${H - 4}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
+    (mean == null ? "" : `<line x1="${mean * 4}" y1="${H - 4}" x2="${mean * 4}" y2="4" stroke="${line}" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`);
+}
+// étiquettes sous la courbe (HTML pour ne pas être déformées par le SVG étiré)
+const axis = document.createElement("div");
+axis.style.cssText = "position:relative;width:min(70vw,900px);height:5vh;font-size:2.4vh;opacity:.85";
+[[0,"0 %"],[17,"🙈"],[50,"🐣"],[83,"🦉"],[100,"100 %"]].forEach(([x, t]) => {
+  const s = document.createElement("span"); s.textContent = t;
+  s.style.cssText = `position:absolute;left:${x}%;top:.6vh;transform:translateX(-50%);white-space:nowrap`;
+  axis.appendChild(s);
+});
+dens.after(axis);
 
 function render() {
   const now = Date.now();
@@ -65,10 +87,7 @@ function render() {
     document.getElementById("pct").textContent = Math.round(avg) + " %";
     document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
   }
-  const counts = BUCKETS.map(() => 0);
-  vals.forEach(v => { counts[v <= 33 ? 0 : v <= 66 ? 1 : 2]++; });
-  const max = Math.max(1, ...counts);
-  [...bars.children].forEach((b, i) => b.style.height = (counts[i] / max * 100) + "%");
+  drawDensity(vals, n ? vals.reduce((a, b) => a + b, 0) / n * 1.2 : null);
 }
 
 const client = mqtt.connect(BROKER, {

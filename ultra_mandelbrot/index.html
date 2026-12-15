@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ultra_mandelbrot</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="info" class="glass"></div>
+<div id="progress"><div></div></div>
+
+<div id="inset">
+  <div class="label"></div>
+  <div id="insetMark" class="mark"></div>
+</div>
+<div id="cmark" class="mark"></div>
+<div id="rect"></div>
+
+<button id="panelToggle" title="Afficher / masquer le panneau (Tab)">☰</button>
+<aside id="panel" class="glass"></aside>
+
+<div id="help" class="glass" hidden>
+  <h2>Commandes</h2>
+  <div class="cols">
+    <div>
+      <h3>Souris</h3>
+      <p><b>Glisser</b> : se déplacer</p>
+      <p><b>Molette</b> : zoomer vers le curseur</p>
+      <p><b>Maj + glisser</b> : zoom par rectangle</p>
+      <p><b>Double-clic</b> : zoom ×4 à cet endroit</p>
+      <p><b>Clic</b> (Mandelbrot) : choisit c et affiche le Julia associé</p>
+      <p><b>Clic sur l'aperçu</b> : ouvre ce Julia / choisit c</p>
+      <p><b>Mandelbulb</b> : glisser = tourner, clic droit ou Maj = déplacer</p>
+      <p><b>Relief</b> : glisser = déplacer le plateau, Maj + glisser = tourner, molette = zoom vers la souris</p>
+      <p><b>Mandelbulb</b> : la molette zoome vers le point visé, double-clic = tourner autour de ce point</p>
+    </div>
+    <div>
+      <h3>Clavier</h3>
+      <p><b>1 / 2 / 3</b> : vue 2D / relief 3D / Mandelbulb</p>
+      <p><b>j</b> : Mandelbrot ⇄ Julia</p>
+      <p><b>x / w</b> : formule suivante / précédente</p>
+      <p><b>c / v</b> : palette suivante / précédente</p>
+      <p><b>a / z</b> : plus / moins d'oscillations</p>
+      <p><b>e / t</b> : décaler les couleurs</p>
+      <p><b>p</b> : animer les couleurs</p>
+      <p><b>espace / b</b> : itérations ×2 / ÷2</p>
+      <p><b>← / →</b> : vue précédente / suivante</p>
+      <p><b>u d r l</b> : déplacer c (Julia) · <b>n / k</b> : pas de c ×/÷</p>
+      <p><b>s</b> : PNG · <b>q</b> : PNG haute qualité</p>
+      <p><b>i</b> : infos · <b>h</b> : aide · <b>Tab</b> : panneau · <b>Retour</b> : réinitialiser</p>
+    </div>
+  </div>
+  <p class="hint">Appuie sur <b>h</b> ou clique pour fermer.</p>
+</div>
+
+<div id="toast"></div>
+<div id="error" class="glass" hidden></div>
+
+<script src="js/palettes.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

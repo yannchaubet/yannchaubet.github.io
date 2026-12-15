@@ -145,6 +145,9 @@ function sample() {
 const histSvg = document.getElementById("hist");
 function drawHistory() {
   const now = Date.now();
+  // ligne pointillée : moyenne en direct
+  const live = [...votes.values()].map(o => o.v);
+  const liveAvg = live.length ? live.reduce((x, y) => x + y, 0) / live.length : null;
   const X = t => (1 - (now - t) / HOUR) * W, Y = a => H - 1 - a / 100 * (H - 6);
   // segments continus (coupés quand personne n'a voté ou quand il manque des points)
   const segs = []; let cur = [];
@@ -168,10 +171,18 @@ function drawHistory() {
   });
   histSvg.innerHTML = grad +
     `<rect x="0" y="0" width="${W}" height="${H - 1}" fill="none"/>` +
-    `<line x1="0" y1="${Y(50)}" x2="${W}" y2="${Y(50)}" stroke="rgba(0,0,0,.18)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` +
+    (liveAvg == null ? "" : `<line x1="0" y1="${Y(liveAvg)}" x2="${W}" y2="${Y(liveAvg)}" stroke="hsl(${liveAvg * 1.2}, 45%, 38%)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`) +
     body +
-    `<line x1="0" y1="${H - 1}" x2="${W}" y2="${H - 1}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    `<line x1="0" y1="${H - 1}" x2="${W}" y2="${H - 1}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
+    `<line x1="0" y1="0" x2="0" y2="${H - 1}" stroke="rgba(0,0,0,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
+    [0, 25, 50, 75, 100].map(a => `<line x1="0" y1="${Y(a)}" x2="5" y2="${Y(a)}" stroke="rgba(0,0,0,.35)" vector-effect="non-scaling-stroke"/>`).join("");
 }
+// graduations de l'axe vertical (HTML, à gauche du graphe ; même échelle que Y ci-dessus)
+[0, 25, 50, 75, 100].forEach(a => {
+  const s = document.createElement("span"); s.textContent = a + " %";
+  s.style.cssText = `position:absolute;right:calc(100% + 8px);top:calc(${(H - 1 - a / 100 * (H - 6)) / H} * 20vh);transform:translateY(-50%);font-size:1.7vh;opacity:.7;white-space:nowrap`;
+  document.getElementById("p-evo").appendChild(s);
+});
 const haxis = document.getElementById("haxis");
 [[0, "−60 min"], [50, "−30 min"], [100, "maintenant"]].forEach(([x, t]) => {
   const s = document.createElement("span"); s.textContent = t;

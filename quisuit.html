@@ -23,6 +23,12 @@
   .qr { position: fixed; right: 2vw; top: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
   .net { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; opacity: .8; }
+  .vote { position: fixed; right: 2vw; bottom: 2vh; display: inline-flex; align-items: center; gap: .5em;
+    padding: .55em 1.2em; border-radius: 999px; background: #fff; color: #2b2b2b; text-decoration: none;
+    font-size: max(15px, 2.2vh); font-weight: 600; box-shadow: 0 3px 12px rgba(0,0,0,.12);
+    transition: transform .15s, box-shadow .15s; }
+  .vote:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .vote span { font-size: 1.3em; }
 </style>
 </head>
 <body>
@@ -34,6 +40,7 @@
   </div>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"></div>
   <div class="net" id="net"></div>
+  <a class="vote" id="votebtn" href="jesuis.html"><span>🐣</span>Voter</a>
 <script>
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
@@ -46,6 +53,7 @@ const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
 
 const voteUrl = new URL("jesuis.html" + (params.get("salle") ? "?salle=" + ROOM : ""), location.href).href;
 document.getElementById("qrimg").src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=" + encodeURIComponent(voteUrl);
+document.getElementById("votebtn").href = voteUrl;
 if (params.get("qr") === "0") document.getElementById("qr").style.display = "none";
 
 const votes = new Map(); // id -> {v, seen}

@@ -14,9 +14,16 @@
     background: var(--c); color: #2b2b2b; transition: background 1s;
     display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
   }
-  .pct { font-size: min(32vw, 48vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pct { font-size: min(28vw, 40vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .sub { font-size: min(5vw, 4.5vh); margin-top: 1vh; opacity: .95; }
-  .dens { width: min(70vw, 900px); height: 22vh; margin-top: 3vh; overflow: visible; }
+  .plots { display: flex; gap: 6vw; margin-top: 3vh; align-items: flex-end; }
+  .panel { width: min(34vw, 460px); }
+  .dens { width: 100%; height: 20vh; overflow: visible; display: block; }
+  .bars { display: flex; gap: 2vw; align-items: flex-end; height: 20vh; border-bottom: 1px solid rgba(0,0,0,.35); padding: 0 1vw; }
+  .bar { flex: 1; border-radius: 6px 6px 0 0; transition: height .6s, background 1s; min-height: 2px; }
+  .axis { position: relative; height: 5vh; font-size: 2.4vh; opacity: .85; }
+  .baxis { display: flex; gap: 2vw; padding: .6vh 1vw 0; font-size: 2.4vh; }
+  .baxis span { flex: 1; text-align: center; }
   .qr { position: fixed; right: 2vw; bottom: 2vh; background: #fff; color: #222; padding: 1vh; border-radius: 10px; text-align: center; font-size: 1.6vh; }
   .qr img { width: 17vh; height: 17vh; display: block; }
   .net { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; opacity: .8; }
@@ -26,7 +33,10 @@
   <a href="index.html" style="position:fixed;top:10px;left:12px;font-size:12px;color:#333;opacity:.45;text-decoration:none;">Home</a>
   <div class="pct" id="pct">–</div>
   <div class="sub" id="sub">Connexion…</div>
-  <svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg>
+  <div class="plots">
+    <div class="panel"><svg class="dens" id="dens" viewBox="0 0 400 100" preserveAspectRatio="none"></svg><div class="axis" id="axis"></div></div>
+    <div class="panel"><div class="bars" id="bars"></div><div class="baxis" id="baxis"></div></div>
+  </div>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"><div id="qrurl"></div></div>
   <div class="net" id="net"></div>
 <script>
@@ -62,14 +72,25 @@ function drawDensity(vals, hue) {
     (mean == null ? "" : `<line x1="${mean * 4}" y1="${H - 4}" x2="${mean * 4}" y2="4" stroke="${line}" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`);
 }
 // étiquettes sous la courbe (HTML pour ne pas être déformées par le SVG étiré)
-const axis = document.createElement("div");
-axis.style.cssText = "position:relative;width:min(70vw,900px);height:5vh;font-size:2.4vh;opacity:.85";
+const axis = document.getElementById("axis");
 [[0,"0 %"],[17,"🙈"],[50,"🐣"],[83,"🦉"],[100,"100 %"]].forEach(([x, t]) => {
   const s = document.createElement("span"); s.textContent = t;
   s.style.cssText = `position:absolute;left:${x}%;top:.6vh;transform:translateX(-50%);white-space:nowrap`;
   axis.appendChild(s);
 });
-dens.after(axis);
+// histogramme des 3 tranches : 0–33, 34–66, 67–100
+const bars = document.getElementById("bars"), baxis = document.getElementById("baxis");
+["🙈", "🐣", "🦉"].forEach(e => {
+  bars.appendChild(Object.assign(document.createElement("div"), { className: "bar" }));
+  baxis.appendChild(Object.assign(document.createElement("span"), { textContent: e }));
+});
+function drawBars(vals, hue) {
+  const counts = [0, 0, 0];
+  vals.forEach(v => { counts[v <= 33 ? 0 : v <= 66 ? 1 : 2]++; });
+  const max = Math.max(1, ...counts);
+  const col = hue == null ? "rgba(0,0,0,.12)" : `hsl(${hue}, 55%, 72%)`;
+  [...bars.children].forEach((b, i) => { b.style.height = (counts[i] / max * 100) + "%"; b.style.background = col; b.title = counts[i]; });
+}
 
 function render() {
   const now = Date.now();
@@ -87,7 +108,9 @@ function render() {
     document.getElementById("pct").textContent = Math.round(avg) + " %";
     document.getElementById("sub").textContent = n + (n > 1 ? " personnes connectées" : " personne connectée");
   }
-  drawDensity(vals, n ? vals.reduce((a, b) => a + b, 0) / n * 1.2 : null);
+  const hue = n ? vals.reduce((a, b) => a + b, 0) / n * 1.2 : null;
+  drawDensity(vals, hue);
+  drawBars(vals, hue);
 }
 
 const client = mqtt.connect(BROKER, {

@@ -79,6 +79,10 @@ let id = localStorage.getItem("suivi-id");
 if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem("suivi-id", id); }
 let value = Number(localStorage.getItem("suivi-val-" + ROOM) ?? 50);
 if (!Number.isFinite(value)) value = 50;
+// heure du dernier choix fait par la personne ; un vote n'est envoyé que s'il est postérieur à la dernière remise à zéro
+let touch = Number(localStorage.getItem("suivi-touch-" + ROOM) || 0);
+let resetT = 0;
+const voted = () => touch > resetT;
 
 const $ = s => document.getElementById(s);
 const slider = $("slider");
@@ -104,7 +108,10 @@ function render() {
 }
 function setValue(v, sendNow) {
   value = Math.round(v);
+  touch = Date.now();
   localStorage.setItem("suivi-val-" + ROOM, value);
+  localStorage.setItem("suivi-touch-" + ROOM, touch);
+  status();
   render();
   if (sendNow) send(); else scheduleSend();
 }
@@ -116,23 +123,34 @@ const client = mqtt.connect(BROKER, {
   clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000,
 });
 function send() {
-  if (client.connected) client.publish(BASE + "/v/" + id, JSON.stringify({ v: value, t: Date.now() }), { retain: true }); // retenu par le serveur : le vote reste visible téléphone verrouillé
+  // retenu par le serveur : le vote reste visible téléphone verrouillé ; s = heure du choix (pour la remise à zéro)
+  if (client.connected && voted()) client.publish(BASE + "/v/" + id, JSON.stringify({ v: value, t: Date.now(), s: touch }), { retain: true });
 }
 let pending = null;
 function scheduleSend() { if (!pending) pending = setTimeout(() => { pending = null; send(); }, 250); }
 
+function status() {
+  if (!client || !client.connected) return;
+  $("st").textContent = voted() ? "Connecté·e · vote enregistré" : "Connecté·e · choisissez un niveau pour voter";
+}
 client.on("connect", () => {
-  $("dot").classList.add("ok"); $("st").textContent = "Connecté·e";
-  client.subscribe(BASE + "/ping");
+  $("dot").classList.add("ok"); status();
+  client.subscribe([BASE + "/ping", BASE + "/reset"]);
   send();
 });
-client.on("message", (topic) => { if (topic.endsWith("/ping")) setTimeout(send, Math.random() * 1500); });
+client.on("message", (topic, payload) => {
+  if (topic.endsWith("/ping")) setTimeout(send, Math.random() * 1500);
+  if (topic.endsWith("/reset")) {
+    try { const t = JSON.parse(payload.toString()).t; if (typeof t === "number") resetT = t; } catch {}
+    status();
+  }
+});
 client.on("offline", () => { $("dot").classList.remove("ok"); $("st").textContent = "Hors ligne, reconnexion…"; });
 client.on("reconnect", () => { $("st").textContent = "Reconnexion…"; });
 
 setInterval(send, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) send(); });
-// pas de message de départ : le vote reste compté 30 min après le dernier signe de vie (voir quisuit.html)
+// pas de message de départ : le vote reste compté 1 h après le dernier signe de vie (voir quisuit.html)
 render();
 </script>
 </body>

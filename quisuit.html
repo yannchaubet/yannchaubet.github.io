@@ -34,6 +34,9 @@
     transition: transform .15s, box-shadow .15s; }
   .vote:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
   .vote span { font-size: 1.3em; }
+  .reset { position: fixed; left: 2vw; bottom: 6vh; font: inherit; font-size: max(12px, 1.6vh); border: 1px solid rgba(0,0,0,.2);
+    background: rgba(255,255,255,.6); color: #7a2e3a; border-radius: 999px; padding: .35em .9em; cursor: pointer; }
+  .reset[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -47,13 +50,15 @@
   <div class="tabs" id="tabs"><button data-p="p-rep">Répartition en direct</button><button data-p="p-evo">Évolution</button></div>
   <div class="qr" id="qr"><img id="qrimg" alt="QR code"></div>
   <div class="net" id="net"></div>
+  <button class="reset" id="resetbtn" hidden>↺ Remettre à zéro</button>
   <a class="vote" id="votebtn" href="jesuis.html"><span>🐣</span>Voter</a>
 <script>
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "");
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;
-const TTL = 30 * 60 * 1000; // un vote reste compté 30 min après le dernier signe de vie de son téléphone
+const TTL = 60 * 60 * 1000; // un vote reste compté 1 h après le dernier signe de vie de son téléphone
+let resetT = 0;            // heure de la dernière remise à zéro (message retenu sur BASE/reset)
 // Densité lissée des votes : chaque masse de Dirac devient une gaussienne tronquée à [0, 100] et renormalisée (masse 1)
 const BW = 7;           // largeur de lissage, en points de %
 const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
@@ -183,20 +188,50 @@ client.on("connect", () => {
   net.textContent = "● en direct"; net.style.color = "#2e6b3a"; net.style.opacity = 1;
   client.subscribe(BASE + "/v/+", () => client.publish(BASE + "/ping", "1"));
   client.subscribe(BASE + "/hist");
+  client.subscribe(BASE + "/reset");
 });
 client.on("offline", () => { net.textContent = "○ hors ligne, reconnexion…"; net.style.color = ""; net.style.opacity = ""; });
 client.on("message", (topic, payload) => {
+  if (topic.endsWith("/reset")) {
+    try { const t = JSON.parse(payload.toString()).t; if (typeof t === "number") applyReset(t); } catch {}
+    return;
+  }
   if (topic.endsWith("/hist")) { try { mergeHistory(JSON.parse(payload.toString())); drawHistory(); } catch {} return; }
   const id = topic.split("/").pop();
   let m; try { m = JSON.parse(payload.toString()); } catch { return; }
   if (m.leave) votes.delete(id);
   else if (typeof m.v === "number" && m.v >= 0 && m.v <= 100) {
     const t = typeof m.t === "number" ? Math.min(m.t, Date.now()) : Date.now(); // heure d'envoi (votes retenus par le serveur)
-    if (Date.now() - t <= TTL) votes.set(id, { v: m.v, seen: t });
+    const chosen = typeof m.s === "number" ? m.s : t;
+    if (Date.now() - t <= TTL && chosen >= resetT) votes.set(id, { v: m.v, seen: t, s: chosen });
   }
   render();
 });
 setInterval(render, 2000);
+// ---- Remise à zéro : bouton visible seulement avec la clé secrète dans l'adresse (?admin=…) ----
+const ADMIN_HASH = "5bbc778cf196812682964b8ae3c3e677b5c9101e951d303ff7a81e7bb5c13a7b"; // SHA-256 de la clé
+function applyReset(t) {
+  resetT = t;
+  for (const [k, o] of votes) if (o.s < resetT) votes.delete(k);
+  histo = histo.filter(p => p.t >= resetT);
+  localStorage.setItem(HIST_KEY, JSON.stringify(histo));
+  render();
+}
+(async () => {
+  const key = params.get("admin");
+  if (!key || !crypto.subtle) return;
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  if (h !== ADMIN_HASH) return;
+  const btn = document.getElementById("resetbtn");
+  btn.hidden = false;
+  btn.onclick = () => {
+    if (!confirm("Effacer tous les votes et l'historique ?")) return;
+    const t = Date.now();
+    client.publish(BASE + "/reset", JSON.stringify({ t }), { retain: true });
+    applyReset(t);
+    client.publish(BASE + "/hist", JSON.stringify(histo), { retain: true });
+  };
+})();
 // bascule entre les deux graphes (choix mémorisé)
 function showPanel(id) {
   ["p-rep", "p-evo"].forEach(p => document.getElementById(p).hidden = p !== id);

@@ -45,7 +45,7 @@ const ROOM = (params.get("salle") || "aussois2026").replace(/[^a-zA-Z0-9_-]/g, "
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 const BASE = "yc-suivi/v1/" + ROOM;
 const TTL = 35000;           // un vote sans nouvelle depuis 35 s est retiré
-// Densité lissée des votes : somme de gaussiennes (masses de Dirac lissées), réfléchies aux bords 0 et 100
+// Densité lissée des votes : chaque masse de Dirac devient une gaussienne tronquée à [0, 100] et renormalisée (masse 1)
 const BW = 7;           // largeur de lissage, en points de %
 const W = 400, H = 100; // repère SVG : x = 4 × %, y vers le bas
 
@@ -58,7 +58,13 @@ const dens = document.getElementById("dens");
 function drawDensity(vals, hue) {
   const xs = [...Array(201).keys()].map(i => i / 2);
   const k = d => Math.exp(-0.5 * (d / BW) ** 2);
-  const ys = xs.map(x => vals.reduce((s, v) => s + k(x - v) + k(x + v) + k(x - (200 - v)), 0));
+  // masse de la gaussienne centrée en v restant dans [0, 100] (approx. de erf, précision ~1e-7)
+  const erf = z => { const t = 1 / (1 + 0.3275911 * Math.abs(z));
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+    return z >= 0 ? y : -y; };
+  const mass = v => 0.5 * (erf((100 - v) / (BW * Math.SQRT2)) - erf((0 - v) / (BW * Math.SQRT2)));
+  const ws = vals.map(v => 1 / mass(v));
+  const ys = xs.map(x => vals.reduce((s, v, j) => s + ws[j] * k(x - v), 0));
   const max = Math.max(...ys, 1e-9);
   const pts = xs.map((x, i) => `${(x * W / 100).toFixed(1)},${(H - 1 - (vals.length ? ys[i] / max * (H - 14) : 0)).toFixed(1)}`);
   // dégradé horizontal : la couleur de chaque abscisse (0 % rouge → 100 % vert)
